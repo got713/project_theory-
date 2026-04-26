@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Compiler Visualizer</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Sora:wght@400;600;700&display=swap');
+
+  :root {
+    --bg: #f5f6fa;
+    --panel: #ffffff;
+    --border: #e2e6f0;
+    --accent: #6355d8;
+    --accent2: #0ea5e9;
+    --green: #16a34a;
+    --red: #dc2626;
+    --yellow: #d97706;
+    --text: #1e2235;
+    --muted: #6b7280;
+    --keyword-color: #7c3aed;
+    --identifier-color: #0369a1;
+    --number-color: #16a34a;
+    --operator-color: #d97706;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Sora', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 24px;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 28px;
+  }
+
+  header h1 {
+    font-size: 1.8rem;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    color: #fff;
+  }
+
+  header h1 span {
+    color: var(--accent);
+  }
+
+  header p {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  .editor-row {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  .editor-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  textarea {
+    width: 100%;
+    height: 200px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85rem;
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    resize: vertical;
+    outline: none;
+    transition: border-color 0.2s;
+    line-height: 1.6;
+  }
+
+  textarea:focus { border-color: var(--accent); }
+
+  .run-btn {
+    display: block;
+    width: 100%;
+    padding: 12px;
+    background: var(--accent);
+    color: #fff;
+    font-family: 'Sora', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 600;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    letter-spacing: 0.03em;
+    transition: background 0.2s, transform 0.1s;
+    margin-bottom: 20px;
+  }
+
+  .run-btn:hover { background: #6b5af0; }
+  .run-btn:active { transform: scale(0.98); }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  }
+
+  .panel h3 {
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .panel h3 .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    display: inline-block;
+  }
+
+  .cfg-rule {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+    padding: 5px 10px;
+    margin-bottom: 4px;
+    border-radius: 6px;
+    background: #f0f1fa;
+    color: var(--accent2);
+    border-left: 3px solid var(--accent);
+    transition: all 0.3s;
+  }
+
+  .cfg-rule.used {
+    background: rgba(99,85,216,0.08);
+    border-left-color: var(--accent);
+    color: var(--text);
+    box-shadow: 0 0 0 1px rgba(99,85,216,0.2);
+  }
+
+  .cfg-rule.unused {
+    background: #f8f9fc;
+    border-left-color: #d1d5db;
+    color: #9ca3af;
+    opacity: 0.6;
+  }
+
+  .cfg-rule .lhs {
+    color: var(--accent2);
+    font-weight: 600;
+  }
+
+  .cfg-rule.used .lhs {
+    color: var(--accent);
+  }
+
+  .cfg-rule .arrow {
+    color: var(--muted);
+    margin: 0 6px;
+  }
+
+  .cfg-rule .rhs {
+    color: inherit;
+  }
+
+  .cfg-used-badge {
+    float: right;
+    font-size: 0.65rem;
+    background: var(--accent);
+    color: white;
+    border-radius: 4px;
+    padding: 1px 6px;
+    letter-spacing: 0.05em;
+  }
+
+  .symbol-chip {
+    display: inline-block;
+    background: #f0f1fa;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 12px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.82rem;
+    color: var(--identifier-color);
+    margin: 3px;
+  }
+
+  .error-msg {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--red);
+    background: rgba(248,113,113,0.08);
+    border-left: 3px solid var(--red);
+    padding: 6px 10px;
+    border-radius: 0 6px 6px 0;
+    margin-bottom: 6px;
+  }
+
+  .success-msg {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85rem;
+    color: var(--green);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* Tree */
+  .tree-panel {
+    grid-column: 1 / -1;
+  }
+
+  .tree-container {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+    max-height: 380px;
+    overflow-y: auto;
+    padding-right: 6px;
+  }
+
+  .tree-container ul {
+    list-style: none;
+    padding-left: 20px;
+    border-left: 1px dashed var(--border);
+    margin-left: 6px;
+  }
+
+  .tree-container > ul {
+    border-left: none;
+    padding-left: 0;
+    margin-left: 0;
+  }
+
+  .tree-container li {
+    position: relative;
+    padding: 2px 0;
+  }
+
+  .node-label {
+    cursor: pointer;
+    padding: 2px 8px;
+    border-radius: 4px;
+    transition: background 0.15s;
+    display: inline-block;
+  }
+
+  .node-label:hover { background: #f0f1fa; }
+
+  .node-label.keyword  { color: var(--keyword-color); font-weight: 600; }
+  .node-label.identifier { color: var(--identifier-color); }
+  .node-label.number   { color: var(--number-color); }
+  .node-label.operator { color: var(--operator-color); }
+  .node-label.error    { color: var(--red); text-decoration: underline wavy; }
+  .node-label.normal   { color: var(--text); }
+
+  .toggle-hint {
+    font-size: 0.68rem;
+    color: var(--muted);
+    margin-left: 6px;
+  }
+
+  /* Lexeme Table */
+  .lexeme-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+  }
+
+  .lexeme-table th {
+    text-align: left;
+    padding: 8px 14px;
+    background: #f0f1fa;
+    color: var(--muted);
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .lexeme-table td {
+    padding: 5px 14px;
+    border-bottom: 1px solid rgba(42,47,69,0.5);
+  }
+
+  .lexeme-table tr:last-child td { border-bottom: none; }
+  .lexeme-table tr:hover td { background: #f8f9fc; }
+
+  .lexeme-table .lex-val { color: var(--text); }
+  .lexeme-table .tok-KEYWORD    { color: var(--keyword-color); }
+  .lexeme-table .tok-IDENTIFIER { color: var(--identifier-color); }
+  .lexeme-table .tok-NUMBER     { color: var(--number-color); }
+  .lexeme-table .tok-OPERATOR   { color: var(--operator-color); }
+  .lexeme-table .tok-SEPARATOR  { color: var(--accent2); }
+  .lexeme-table .tok-UNKNOWN    { color: var(--red); }
+
+  .lexeme-scroll {
+    max-height: 320px;
+    overflow-y: auto;
+  }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⚙️ Compiler <span>Visualizer</span></h1>
+  <p>Supports: if · while · do-while · for — CFG highlights rules used by your code</p>
+</header>
+
+<div class="editor-row">
+  <div class="editor-col">
+    <label>Source Code</label>
+    <textarea id="codeInput">
+int a;
+int b;
+int i;
+a = 0;
+b = 10;
+
+while(a < 5){
+    a = a + 1;
+}
+
+do {
+    b = b - 1;
+} while(b > 5);
+
+for(i = 0; i < 3; i = i + 1){
+    a = a + i;
+}
+
+if(a > 5){
+    b = b + 2;
+}
+</textarea>
+  </div>
+</div>
+
+<button class="run-btn" onclick="runCompiler()">▶ Run Compiler</button>
+
+<div class="grid">
+
+  <div class="panel">
+    <h3><span class="dot"></span> CFG Grammar Rules</h3>
+    <div id="cfg"></div>
+  </div>
+
+  <div class="panel">
+    <h3><span class="dot" style="background:var(--green)"></span> Symbol Table</h3>
+    <div id="symbols"></div>
+  </div>
+
+  <div class="panel" style="grid-column: 1 / -1;">
+    <h3><span class="dot" style="background:var(--yellow)"></span> Lexeme Table</h3>
+    <div class="lexeme-scroll">
+      <table class="lexeme-table">
+        <thead>
+          <tr><th>#</th><th>Lexeme</th><th>Token</th></tr>
+        </thead>
+        <tbody id="lexemeBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel" style="grid-column: 1 / -1;">
+    <h3><span class="dot" style="background:var(--red)"></span> Errors</h3>
+    <div id="errors"></div>
+  </div>
+
+  <div class="panel tree-panel">
+    <h3><span class="dot" style="background:var(--accent2)"></span> Syntax Tree <span class="toggle-hint">(click nodes to expand/collapse)</span></h3>
+    <div class="tree-container" id="tree"></div>
+  </div>
+
+</div>
+
+<script>
+
+// ─── All possible CFG Rules (full grammar) ──────────────────────────────────
+const ALL_CFG_RULES = [
+  { key: "Program",       lhs: "Program",       rhs: "StatementList" },
+  { key: "StatementList", lhs: "StatementList", rhs: "Statement StatementList | ε" },
+  { key: "Stmt_Decl",     lhs: "Statement",     rhs: "Declaration" },
+  { key: "Stmt_Assign",   lhs: "Statement",     rhs: "Assignment" },
+  { key: "Stmt_If",       lhs: "Statement",     rhs: "IfStmt" },
+  { key: "Stmt_While",    lhs: "Statement",     rhs: "WhileStmt" },
+  { key: "Stmt_DoWhile",  lhs: "Statement",     rhs: "DoWhileStmt" },
+  { key: "Stmt_For",      lhs: "Statement",     rhs: "ForStmt" },
+  { key: "Stmt_Block",    lhs: "Statement",     rhs: "Block" },
+  { key: "Declaration",   lhs: "Declaration",   rhs: "type identifier ;" },
+  { key: "Decl_Init",     lhs: "Declaration",   rhs: "type identifier = Expression ;" },
+  { key: "Assignment",    lhs: "Assignment",    rhs: "identifier = Expression ;" },
+  { key: "IfStmt",        lhs: "IfStmt",        rhs: "if ( Condition ) Block" },
+  { key: "WhileStmt",     lhs: "WhileStmt",     rhs: "while ( Condition ) Block" },
+  { key: "DoWhileStmt",   lhs: "DoWhileStmt",   rhs: "do Block while ( Condition ) ;" },
+  { key: "ForStmt",       lhs: "ForStmt",       rhs: "for ( Assignment Condition ; Assignment ) Block" },
+  { key: "Block",         lhs: "Block",         rhs: "{ StatementList }" },
+  { key: "Condition",     lhs: "Condition",     rhs: "Expression RelOp Expression" },
+  { key: "RelOp_lt",      lhs: "RelOp",         rhs: "<" },
+  { key: "RelOp_gt",      lhs: "RelOp",         rhs: ">" },
+  { key: "RelOp_eq",      lhs: "RelOp",         rhs: "==" },
+  { key: "RelOp_ne",      lhs: "RelOp",         rhs: "!=" },
+  { key: "Expr_add",      lhs: "Expression",    rhs: "Term + Term" },
+  { key: "Expr_sub",      lhs: "Expression",    rhs: "Term - Term" },
+  { key: "Expr_term",     lhs: "Expression",    rhs: "Term" },
+  { key: "Term_mul",      lhs: "Term",          rhs: "Factor * Factor" },
+  { key: "Term_div",      lhs: "Term",          rhs: "Factor / Factor" },
+  { key: "Term_factor",   lhs: "Term",          rhs: "Factor" },
+  { key: "Factor_id",     lhs: "Factor",        rhs: "identifier" },
+  { key: "Factor_num",    lhs: "Factor",        rhs: "number" },
+];
+
+// Tracks which rule keys were fired during this parse
+let usedRules = new Set();
+
+// ─── State ──────────────────────────────────────────────────────────────────
+let tokens = [];
+let index = 0;
+let errors = [];
+let symbolTable = {};
+
+// ─── Lexer ──────────────────────────────────────────────────────────────────
+function isLetter(ch){ return /[a-zA-Z_]/.test(ch); }
+function isDigit(ch) { return /[0-9]/.test(ch); }
+
+function lexer(code){
+  tokens = [];
+  let i = 0;
+  while(i < code.length){
+    let ch = code[i];
+    if(/\s/.test(ch)){ i++; continue; }
+
+    if(isLetter(ch)){
+      let word = "";
+      while(i < code.length && (isLetter(code[i]) || isDigit(code[i])))
+        word += code[i++];
+      let kws = ["if","else","while","do","for","int","float","return"];
+      tokens.push({ type: kws.includes(word) ? "KEYWORD" : "IDENTIFIER", value: word });
+      continue;
+    }
+
+    if(isDigit(ch)){
+      let num = "";
+      while(i < code.length && isDigit(code[i])) num += code[i++];
+      tokens.push({ type:"NUMBER", value:num });
+      continue;
+    }
+
+    // FIX: handle two-character operators == and !=
+    if(ch === '=' && code[i+1] === '='){
+      tokens.push({ type:"SYMBOL", value:"==" }); i += 2; continue;
+    }
+    if(ch === '!' && code[i+1] === '='){
+      tokens.push({ type:"SYMBOL", value:"!=" }); i += 2; continue;
+    }
+
+    if("+-*/=<>(){};,".includes(ch)){
+      tokens.push({ type:"SYMBOL", value:ch }); i++; continue;
+    }
+
+    i++; // skip unknown
+  }
+  tokens.push({ type:"EOF", value:"EOF" });
+}
+
+// ─── Parser helpers ──────────────────────────────────────────────────────────
+function current(){ return tokens[index]; }
+function advance(){ if(index < tokens.length - 1) index++; }
+
+function error(msg){
+  let val = current().value === "EOF" ? "end of input" : "'" + current().value + "'";
+  errors.push("Near " + val + " → " + msg);
+}
+
+function createNode(name, type="normal"){
+  return { name, type, children:[] };
+}
+
+// ─── Grammar Productions ─────────────────────────────────────────────────────
+
+function use(key){ usedRules.add(key); }
+
+function program(){
+  use("Program");
+  let node = createNode("Program");
+  node.children.push(statementList());
+  return node;
+}
+
+function statementList(){
+  use("StatementList");
+  let node = createNode("StatementList");
+  while(current().type !== "EOF" && current().value !== "}"){
+    if(current().value === ";"){ advance(); continue; }
+    node.children.push(statement());
+  }
+  return node;
+}
+
+function statement(){
+  let tok = current();
+  if(tok.value === "int" || tok.value === "float"){ use("Stmt_Decl");   return declaration(); }
+  if(tok.value === "while") { use("Stmt_While");   return whileStmt(); }
+  if(tok.value === "do")    { use("Stmt_DoWhile"); return doWhileStmt(); }
+  if(tok.value === "for")   { use("Stmt_For");     return forStmt(); }
+  if(tok.value === "if")    { use("Stmt_If");      return ifStmt(); }
+  if(tok.value === "{")     { use("Stmt_Block");   return block(); }
+  if(tok.type  === "IDENTIFIER"){ use("Stmt_Assign"); return assignment(); }
+
+  error("Invalid statement starting with '" + tok.value + "'");
+  while(current().value !== ";" && current().value !== "}" && current().type !== "EOF")
+    advance();
+  if(current().value === ";") advance();
+  return createNode("ERROR","error");
+}
+
+function declaration(){
+  let node = createNode("Declaration","keyword");
+  node.children.push(createNode(current().value, "keyword"));
+  advance();
+
+  if(current().type !== "IDENTIFIER"){ error("Expected identifier after type"); }
+  else {
+    let name = current().value;
+    symbolTable[name] = { type: "variable", declared: true };
+    node.children.push(createNode(name,"identifier"));
+    advance();
+  }
+
+  if(current().value === "="){
+    use("Decl_Init");
+    node.children.push(createNode("=","operator"));
+    advance();
+    node.children.push(expression());
+  } else {
+    use("Declaration");
+  }
+
+  if(current().value !== ";"){ error("Missing ';' after declaration"); }
+  else { node.children.push(createNode(";","operator")); advance(); }
+
+  return node;
+}
+
+function assignment(){
+  use("Assignment");
+  let node = createNode("Assignment");
+  let name = current().value;
+
+  if(!symbolTable[name]){
+    error("Undeclared variable '" + name + "'");
+    node.children.push(createNode(name,"error"));
+  } else {
+    node.children.push(createNode(name,"identifier"));
+  }
+  advance();
+
+  if(current().value !== "="){ error("Expected '=' in assignment"); }
+  else { node.children.push(createNode("=","operator")); advance(); }
+
+  node.children.push(expression());
+
+  if(current().value !== ";"){ error("Missing ';' after assignment"); }
+  else { node.children.push(createNode(";","operator")); advance(); }
+
+  return node;
+}
+
+function whileStmt(){
+  use("WhileStmt");
+  let node = createNode("WhileStmt","keyword");
+  node.children.push(createNode("while","keyword")); advance();
+
+  if(current().value !== "("){ error("Expected '(' after while"); }
+  else { node.children.push(createNode("(","operator")); advance(); }
+
+  node.children.push(condition());
+
+  if(current().value !== ")"){ error("Expected ')' after condition"); }
+  else { node.children.push(createNode(")","operator")); advance(); }
+
+  node.children.push(block());
+  return node;
+}
+
+function doWhileStmt(){
+  use("DoWhileStmt");
+  let node = createNode("DoWhileStmt","keyword");
+  node.children.push(createNode("do","keyword")); advance();
+
+  node.children.push(block());
+
+  if(current().value !== "while"){ error("Expected 'while' after do block"); }
+  else { node.children.push(createNode("while","keyword")); advance(); }
+
+  if(current().value !== "("){ error("Expected '(' after while"); }
+  else { node.children.push(createNode("(","operator")); advance(); }
+
+  node.children.push(condition());
+
+  if(current().value !== ")"){ error("Expected ')' after condition"); }
+  else { node.children.push(createNode(")","operator")); advance(); }
+
+  if(current().value !== ";"){ error("Expected ';' after do-while"); }
+  else { node.children.push(createNode(";","operator")); advance(); }
+
+  return node;
+}
+
+function forStmt(){
+  use("ForStmt");
+  let node = createNode("ForStmt","keyword");
+  node.children.push(createNode("for","keyword")); advance();
+
+  if(current().value !== "("){ error("Expected '(' after for"); }
+  else { node.children.push(createNode("(","operator")); advance(); }
+
+  // init: identifier = expr ;
+  if(current().type === "IDENTIFIER"){
+    node.children.push(assignment()); // assignment() consumes the ;
+  } else {
+    error("Expected assignment in for-init");
+  }
+
+  // condition: expr relop expr
+  node.children.push(condition());
+
+  // semicolon after condition
+  if(current().value !== ";"){ error("Expected ';' after for-condition"); }
+  else { node.children.push(createNode(";","operator")); advance(); }
+
+  // update: identifier = expr  (no trailing ;)
+  let updateNode = createNode("Assignment");
+  if(current().type === "IDENTIFIER"){
+    let name = current().value;
+    if(!symbolTable[name]){
+      error("Undeclared variable '" + name + "'");
+      updateNode.children.push(createNode(name,"error"));
+    } else {
+      updateNode.children.push(createNode(name,"identifier"));
+    }
+    advance();
+    if(current().value !== "="){ error("Expected '=' in for-update"); }
+    else { updateNode.children.push(createNode("=","operator")); advance(); }
+    updateNode.children.push(expression());
+  } else {
+    error("Expected assignment in for-update");
+  }
+  use("Assignment");
+  node.children.push(updateNode);
+
+  if(current().value !== ")"){ error("Expected ')' after for-update"); }
+  else { node.children.push(createNode(")","operator")); advance(); }
+
+  node.children.push(block());
+  return node;
+}
+
+function ifStmt(){
+  use("IfStmt");
+  let node = createNode("IfStmt","keyword");
+  node.children.push(createNode("if","keyword")); advance();
+
+  if(current().value !== "("){ error("Expected '(' after if"); }
+  else { node.children.push(createNode("(","operator")); advance(); }
+
+  node.children.push(condition());
+
+  if(current().value !== ")"){ error("Expected ')' after condition"); }
+  else { node.children.push(createNode(")","operator")); advance(); }
+
+  node.children.push(block());
+  return node;
+}
+
+function block(){
+  use("Block");
+  let node = createNode("Block");
+  if(current().value !== "{"){ error("Expected '{'"); }
+  else { node.children.push(createNode("{","operator")); advance(); }
+
+  node.children.push(statementList());
+
+  if(current().value !== "}"){ error("Expected '}'"); }
+  else { node.children.push(createNode("}","operator")); advance(); }
+
+  return node;
+}
+
+function condition(){
+  use("Condition");
+  let node = createNode("Condition");
+  node.children.push(expression());
+
+  let relOpMap = { "<":"RelOp_lt", ">":"RelOp_gt", "==":"RelOp_eq", "!=":"RelOp_ne" };
+  if(!relOpMap[current().value]){
+    error("Expected relational operator (<, >, ==, !=)");
+  } else {
+    use(relOpMap[current().value]);
+    node.children.push(createNode(current().value,"operator"));
+    advance();
+  }
+
+  node.children.push(expression());
+  return node;
+}
+
+function expression(){
+  let node = createNode("Expression");
+  node.children.push(term());
+  let usedBinop = false;
+  while(current().value === "+" || current().value === "-"){
+    use(current().value === "+" ? "Expr_add" : "Expr_sub");
+    usedBinop = true;
+    node.children.push(createNode(current().value,"operator"));
+    advance();
+    node.children.push(term());
+  }
+  if(!usedBinop) use("Expr_term");
+  return node;
+}
+
+function term(){
+  let node = createNode("Term");
+  node.children.push(factor());
+  let usedBinop = false;
+  while(current().value === "*" || current().value === "/"){
+    use(current().value === "*" ? "Term_mul" : "Term_div");
+    usedBinop = true;
+    node.children.push(createNode(current().value,"operator"));
+    advance();
+    node.children.push(factor());
+  }
+  if(!usedBinop) use("Term_factor");
+  return node;
+}
+
+function factor(){
+  let tok = current();
+
+  if(tok.type === "NUMBER"){
+    use("Factor_num");
+    advance();
+    return createNode(tok.value,"number");
+  }
+  if(tok.type === "IDENTIFIER"){
+    use("Factor_id");
+    let node;
+    if(!symbolTable[tok.value]){
+      error("Undeclared variable '" + tok.value + "'");
+      node = createNode(tok.value,"error");
+    } else {
+      node = createNode(tok.value,"identifier");
+    }
+    advance();
+    return node;
+  }
+  if(tok.value === "("){
+    advance();
+    let inner = expression();
+    if(current().value !== ")"){ error("Missing ')'"); }
+    else advance();
+    return inner;
+  }
+
+  error("Expected identifier or number, got '" + tok.value + "'");
+  advance();
+  return createNode("?","error");
+}
+
+// ─── Render CFG (dynamic — highlights only rules used by the parsed code) ────
+function renderCFG() {
+  // Group rules by LHS so we can show them together
+  const cfgDiv = document.getElementById("cfg");
+  cfgDiv.innerHTML = "";
+
+  ALL_CFG_RULES.forEach(rule => {
+    const active = usedRules.has(rule.key);
+    const div = document.createElement("div");
+    div.className = "cfg-rule " + (active ? "used" : "unused");
+    div.innerHTML =
+      `<span class="lhs">${rule.lhs}</span>` +
+      `<span class="arrow">→</span>` +
+      `<span class="rhs">${rule.rhs}</span>` +
+      (active ? `<span class="cfg-used-badge">used</span>` : "");
+    cfgDiv.appendChild(div);
+  });
+}
+
+
+function getLexemeTokenType(tok) {
+  if (tok.type === "KEYWORD")     return "KEYWORD";
+  if (tok.type === "IDENTIFIER")  return "IDENTIFIER";
+  if (tok.type === "NUMBER")      return "NUMBER";
+  // SYMBOL → split into OPERATOR vs SEPARATOR (matching Python lab)
+  let operators  = ['+','-','*','/','=','<','>','==','!='];
+  let separators = ['(',')','{','}',';',','];
+  if (operators.includes(tok.value))  return "OPERATOR";
+  if (separators.includes(tok.value)) return "SEPARATOR";
+  return "UNKNOWN";
+}
+
+// ─── Render Lexeme Table ─────────────────────────────────────────────────────
+function renderLexemeTable() {
+  let tbody = document.getElementById("lexemeBody");
+  tbody.innerHTML = "";
+  // exclude the synthetic EOF token
+  let displayTokens = tokens.filter(t => t.type !== "EOF");
+  displayTokens.forEach((tok, i) => {
+    let tokenType = getLexemeTokenType(tok);
+    let tr = document.createElement("tr");
+    tr.innerHTML =
+      `<td class="lex-val" style="color:var(--muted)">${i + 1}</td>` +
+      `<td class="lex-val">${tok.value}</td>` +
+      `<td class="tok-${tokenType}">${tokenType}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+
+function render(node){
+  let li = document.createElement("li");
+
+  let span = document.createElement("span");
+  span.textContent = node.name;
+  span.className = "node-label " + node.type;
+  li.appendChild(span);
+
+  if(node.children.length > 0){
+    let ul = document.createElement("ul");
+    node.children.forEach(c => ul.appendChild(render(c)));
+
+    // start expanded
+    ul.style.display = "block";
+
+    span.addEventListener("click", function(e){
+      e.stopPropagation();
+      ul.style.display = ul.style.display === "none" ? "block" : "none";
+    });
+
+    li.appendChild(ul);
+  }
+  return li;
+}
+
+// ─── Main Entry ──────────────────────────────────────────────────────────────
+function runCompiler(){
+  let code = document.getElementById("codeInput").value;
+  tokens = []; index = 0; errors = []; symbolTable = {}; usedRules = new Set();
+
+  lexer(code);
+  renderLexemeTable();
+  let tree = program();
+
+  // Render CFG — dynamic, based on what was actually parsed
+  renderCFG();
+
+  // Render errors
+  let errDiv = document.getElementById("errors");
+  errDiv.innerHTML = errors.length
+    ? errors.map(e => `<div class="error-msg">✗ ${e}</div>`).join("")
+    : `<div class="success-msg">✓ No errors detected</div>`;
+
+  // Render symbol table
+  let symDiv = document.getElementById("symbols");
+  let syms = Object.keys(symbolTable);
+  symDiv.innerHTML = syms.length
+    ? syms.map(s => `<span class="symbol-chip">${s}</span>`).join("")
+    : `<span style="color:var(--muted);font-size:0.82rem">No declarations found</span>`;
+
+  // Render tree
+  let treeDiv = document.getElementById("tree");
+  treeDiv.innerHTML = "";
+  let ul = document.createElement("ul");
+  ul.appendChild(render(tree));
+  treeDiv.appendChild(ul);
+}
+
+// Run on load with default code
+window.onload = runCompiler;
+</script>
+</body>
+</html>

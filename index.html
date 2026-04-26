@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CET313 – Switch Compiler Visualizer</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0f1117;--surface:#1a1d2e;--border:#2a2d3e;
+  --accent:#7c5cfc;--accent2:#00d4ff;--green:#22c55e;
+  --red:#ef4444;--yellow:#f59e0b;--text:#e2e8f0;--muted:#64748b;
+}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding:24px}
+h1{font-size:1.6rem;font-weight:700;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+header{text-align:center;margin-bottom:28px}
+header p{color:var(--muted);font-size:.85rem;margin-top:6px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.full{grid-column:1/-1}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px}
+.card h2{font-size:.7rem;font-weight:600;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+textarea{width:100%;height:180px;background:#0a0c14;color:var(--text);border:1px solid var(--border);border-radius:10px;padding:14px;font-family:'JetBrains Mono',monospace;font-size:.82rem;resize:vertical;outline:none;line-height:1.7;transition:border-color .2s}
+textarea:focus{border-color:var(--accent)}
+.run-btn{width:100%;padding:13px;background:linear-gradient(135deg,var(--accent),#5b3fe0);color:#fff;border:none;border-radius:10px;font-family:'Inter',sans-serif;font-size:.95rem;font-weight:600;cursor:pointer;margin:12px 0 20px;transition:transform .1s,box-shadow .2s;box-shadow:0 4px 20px rgba(124,92,252,.3)}
+.run-btn:hover{box-shadow:0 6px 28px rgba(124,92,252,.5)}
+.run-btn:active{transform:scale(.98)}
+table{width:100%;border-collapse:collapse;font-family:'JetBrains Mono',monospace;font-size:.78rem}
+th{text-align:left;padding:8px 12px;background:#12151f;color:var(--muted);font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;border-bottom:1px solid var(--border)}
+td{padding:6px 12px;border-bottom:1px solid #1e2235}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#1e2235}
+.tok-KEYWORD{color:#a78bfa}
+.tok-IDENTIFIER{color:var(--accent2)}
+.tok-NUMBER{color:var(--green)}
+.tok-SEPARATOR{color:#f472b6}
+.tok-STRING_LITERAL{color:var(--yellow)}
+.tok-OPERATOR{color:#fb923c}
+.tok-UNKNOWN{color:var(--red)}
+.cfg-rule{font-family:'JetBrains Mono',monospace;font-size:.78rem;padding:6px 12px;margin:4px 0;border-radius:6px;background:#12151f;border-left:3px solid var(--border);color:var(--muted);transition:.3s}
+.cfg-rule.active{background:rgba(124,92,252,.1);border-left-color:var(--accent);color:var(--text)}
+.cfg-rule .lhs{color:var(--accent2);font-weight:600}
+.cfg-rule .arrow{color:var(--muted);margin:0 6px}
+.cfg-rule .rhs{color:#c4b5fd}
+.cfg-rule.active .lhs{color:var(--accent)}
+.tree-wrap{font-family:'JetBrains Mono',monospace;font-size:.78rem;max-height:420px;overflow-y:auto;line-height:1.8}
+.tree-node{white-space:pre;padding:1px 0}
+.tree-node.kw{color:#a78bfa}
+.tree-node.id{color:var(--accent2)}
+.tree-node.num{color:var(--green)}
+.tree-node.str{color:var(--yellow)}
+.tree-node.sep{color:#f472b6}
+.tree-node.rule{color:#64748b;font-style:italic}
+.tree-node.root{color:var(--text);font-weight:600}
+.rmd-step{font-family:'JetBrains Mono',monospace;font-size:.78rem;padding:5px 10px;border-radius:6px;margin:3px 0;background:#12151f;border-left:3px solid var(--accent);animation:fadeIn .4s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:translateX(0)}}
+.check-row{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-radius:8px;margin:4px 0;font-size:.82rem;background:#12151f}
+.badge{font-size:.7rem;font-weight:600;padding:2px 10px;border-radius:20px}
+.badge.pass{background:rgba(34,197,94,.15);color:var(--green)}
+.badge.fail{background:rgba(239,68,68,.15);color:var(--red)}
+.badge.warn{background:rgba(245,158,11,.15);color:var(--yellow)}
+.asm-code{font-family:'JetBrains Mono',monospace;font-size:.78rem;background:#0a0c14;border:1px solid var(--border);border-radius:10px;padding:16px;line-height:1.8;max-height:380px;overflow-y:auto}
+.asm-comment{color:#4b5563}
+.asm-kw{color:#a78bfa}
+.asm-reg{color:var(--accent2)}
+.asm-label{color:var(--yellow);font-weight:600}
+.asm-str{color:var(--green)}
+.status{display:flex;align-items:center;gap:10px;padding:10px 16px;border-radius:10px;font-weight:600;font-size:.9rem;margin:10px 0}
+.status.ok{background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.3);color:var(--green)}
+.status.err{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);color:var(--red)}
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#2a2d3e;border-radius:4px}
+.scroll{max-height:300px;overflow-y:auto}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⚙ Switch Compiler Visualizer</h1>
+  <p>CET313 – Theory of Computing | Phase 1 · Phase 2 · Phase 3 · Assembly</p>
+</header>
+
+<div class="card full">
+  <h2><span class="dot" style="background:#7c5cfc"></span> Source Code Input</h2>
+  <textarea id="src">switch (day) {
+    case 6:
+        printf("Today is Saturday");
+        break;
+    case 7:
+        printf("Today is Sunday");
+        break;
+    default:
+        printf("Looking forward to the Weekend");
+}</textarea>
+  <button class="run-btn" onclick="runAll()">▶ Run Compiler — All Phases</button>
+</div>
+
+<div class="grid">
+  <!-- Phase 1: Lexeme Table -->
+  <div class="card">
+    <h2><span class="dot" style="background:#00d4ff"></span> Phase 1 — Lexeme Table</h2>
+    <div class="scroll">
+      <table><thead><tr><th>#</th><th>Lexeme</th><th>Token</th></tr></thead>
+      <tbody id="lexTbl"></tbody></table>
+    </div>
+  </div>
+
+  <!-- CFG -->
+  <div class="card">
+    <h2><span class="dot" style="background:#f59e0b"></span> Context Free Grammar (CFG)</h2>
+    <div id="cfgBox"></div>
+  </div>
+
+  <!-- Phase 2: Parse Tree -->
+  <div class="card">
+    <h2><span class="dot" style="background:#f472b6"></span> Phase 2 — Parse Tree (RMD)</h2>
+    <div class="tree-wrap" id="treeBox"></div>
+  </div>
+
+  <!-- RMD Steps -->
+  <div class="card">
+    <h2><span class="dot" style="background:#a78bfa"></span> Right-Most Derivation Steps</h2>
+    <div class="scroll" id="rmdBox"></div>
+  </div>
+
+  <!-- Phase 3: Semantic -->
+  <div class="card full">
+    <h2><span class="dot" style="background:#22c55e"></span> Phase 3 — Semantic Analyzer</h2>
+    <div id="semBox"></div>
+  </div>
+
+  <!-- Assembly -->
+  <div class="card full">
+    <h2><span class="dot" style="background:#fb923c"></span> Assembly Code Output (x86)</h2>
+    <div class="asm-code" id="asmBox"></div>
+  </div>
+</div>
+
+<script>
+// ─── CFG definitions ───────────────────────────────────────────
+const CFG_RULES = [
+  {id:"R1",lhs:"S",         rhs:"switch ( IDENTIFIER ) { CASE_LIST }"},
+  {id:"R2",lhs:"CASE_LIST", rhs:"CASE CASE_LIST"},
+  {id:"R3",lhs:"CASE_LIST", rhs:"DEFAULT"},
+  {id:"R4",lhs:"CASE_LIST", rhs:"ε"},
+  {id:"R5",lhs:"CASE",      rhs:"case NUMBER : STMT_LIST break ;"},
+  {id:"R6",lhs:"DEFAULT",   rhs:"default : STMT_LIST"},
+  {id:"R7",lhs:"STMT_LIST", rhs:"STATEMENT ; STMT_LIST"},
+  {id:"R8",lhs:"STMT_LIST", rhs:"ε"},
+  {id:"R9",lhs:"STATEMENT", rhs:"printf ( STRING_LITERAL )"},
+];
+
+// ─── Lexer ─────────────────────────────────────────────────────
+const KEYWORDS = new Set(["switch","case","default","break","printf"]);
+const SEPS     = new Set([..."(){}:;"]);
+
+function lex(code){
+  const out=[];let i=0;
+  while(i<code.length){
+    const ch=code[i];
+    if(/\s/.test(ch)){i++;continue;}
+    if(ch==='"'){
+      let j=i+1;
+      while(j<code.length&&code[j]!=='"')j++;
+      out.push([code.slice(i,j+1),"STRING_LITERAL"]);i=j+1;continue;
+    }
+    if(/[a-zA-Z_]/.test(ch)){
+      let j=i;
+      while(j<code.length&&/\w/.test(code[j]))j++;
+      const w=code.slice(i,j);
+      out.push([w,KEYWORDS.has(w)?"KEYWORD":"IDENTIFIER"]);i=j;continue;
+    }
+    if(/\d/.test(ch)){
+      let j=i;
+      while(j<code.length&&/\d/.test(code[j]))j++;
+      out.push([code.slice(i,j),"NUMBER"]);i=j;continue;
+    }
+    if(i+1<code.length&&["==","!=","<=",">="].includes(code.slice(i,i+2))){
+      out.push([code.slice(i,i+2),"OPERATOR"]);i+=2;continue;
+    }
+    if(SEPS.has(ch)){out.push([ch,"SEPARATOR"]);i++;continue;}
+    if("<>=+-*/!".includes(ch)){out.push([ch,"OPERATOR"]);i++;continue;}
+    i++;
+  }
+  return out;
+}
+
+// ─── Parser ────────────────────────────────────────────────────
+let toks=[],pos=0,treeNodes=[],rmdSteps=[],usedRules=new Set(),parseOk=true,parseErr="";
+
+function cur(){return pos<toks.length?toks[pos]:["EOF","EOF"];}
+function eat(v,t){
+  const tok=cur();
+  if(v&&tok[0]!==v)throw new Error(`Expected '${v}' got '${tok[0]}'`);
+  if(t&&tok[1]!==t)throw new Error(`Expected type '${t}' got '${tok[1]}'`);
+  pos++;return tok;
+}
+function nd(label,d,cls=""){treeNodes.push({label,d,cls});}
+function use(id){usedRules.add(id);}
+function step(s){rmdSteps.push(s);}
+
+function parseSwitch(){
+  use("R1");nd("SwitchStatement [R1]",0,"root");step("S → switch ( IDENTIFIER ) { CASE_LIST }  [R1]");
+  eat("switch");nd("● switch",1,"kw");
+  eat("(");nd("● (",1,"sep");
+  const id=eat(null,"IDENTIFIER");nd(`● ${id[0]}`,1,"id");
+  eat(")");nd("● )",1,"sep");
+  eat("{");nd("● {",1,"sep");
+  nd("CASE_LIST",1,"rule");parseCaseList(2);
+  eat("}");nd("● }",1,"sep");
+}
+function parseCaseList(d){
+  while(cur()[0]==="case"||cur()[0]==="default"){
+    if(cur()[0]==="case"){use("R2");step("CASE_LIST → CASE CASE_LIST  [R2]");parseCase(d);}
+    else{use("R3");step("CASE_LIST → DEFAULT  [R3]");parseDefault(d);}
+  }
+  use("R4");step("CASE_LIST → ε  [R4]");
+}
+function parseCase(d){
+  use("R5");nd("CASE [R5]",d,"rule");
+  eat("case");nd("● case",d+1,"kw");
+  const n=eat(null,"NUMBER");nd(`● ${n[0]}`,d+1,"num");
+  eat(":");nd("● :",d+1,"sep");
+  nd("STMT_LIST",d+1,"rule");parseStmtList(d+2);
+  eat("break");nd("● break",d+1,"kw");
+  eat(";");nd("● ;",d+1,"sep");
+}
+function parseDefault(d){
+  use("R6");nd("DEFAULT [R6]",d,"rule");
+  eat("default");nd("● default",d+1,"kw");
+  eat(":");nd("● :",d+1,"sep");
+  nd("STMT_LIST",d+1,"rule");parseStmtList(d+2);
+}
+function parseStmtList(d){
+  if(cur()[0]==="printf"){
+    use("R7");step("STMT_LIST → STATEMENT ; STMT_LIST  [R7]");
+    use("R9");nd("STATEMENT [R9]",d,"rule");parseStmt(d+1);
+    eat(";");nd("● ;",d,"sep");
+    nd("STMT_LIST → ε  [R8]",d,"rule");
+  } else {
+    nd("STMT_LIST → ε  [R8]",d,"rule");
+  }
+}
+function parseStmt(d){
+  eat("printf");nd("● printf",d,"kw");
+  eat("(");nd("● (",d,"sep");
+  const s=eat(null,"STRING_LITERAL");nd(`● ${s[0]}`,d,"str");
+  eat(")");nd("● )",d,"sep");
+}
+
+// ─── Main ──────────────────────────────────────────────────────
+function runAll(){
+  const code=document.getElementById("src").value;
+  toks=lex(code);pos=0;treeNodes=[];rmdSteps=[];usedRules=new Set();parseOk=true;parseErr="";
+
+  // Phase 1
+  const lb=document.getElementById("lexTbl");lb.innerHTML="";
+  toks.forEach(([lex,tok],i)=>{
+    lb.innerHTML+=`<tr><td>${i+1}</td><td class="tok-${tok}">${escHtml(lex)}</td><td class="tok-${tok}">${tok}</td></tr>`;
+  });
+
+  // CFG
+  const cb=document.getElementById("cfgBox");cb.innerHTML="";
+  CFG_RULES.forEach(r=>{
+    cb.innerHTML+=`<div class="cfg-rule" id="cfg-${r.id}">
+      <span style="color:var(--muted);font-size:.68rem">[${r.id}]</span>
+      <span class="lhs"> ${r.lhs}</span><span class="arrow">→</span><span class="rhs">${r.rhs}</span>
+    </div>`;
+  });
+
+  // Phase 2 — parse
+  try{parseSwitch();}
+  catch(e){parseOk=false;parseErr=e.message;}
+
+  // Highlight used CFG rules
+  usedRules.forEach(id=>document.getElementById("cfg-"+id)?.classList.add("active"));
+
+  // Tree
+  const tb=document.getElementById("treeBox");tb.innerHTML="";
+  treeNodes.forEach(({label,d,cls})=>{
+    const indent="    ".repeat(d)+"|── ";
+    tb.innerHTML+=`<div class="tree-node ${cls}">${escHtml(indent+label)}</div>`;
+  });
+
+  // RMD steps
+  const rb=document.getElementById("rmdBox");rb.innerHTML="";
+  rmdSteps.forEach((s,i)=>{
+    rb.innerHTML+=`<div class="rmd-step"><span style="color:var(--muted)">${i+1}.</span> ${escHtml(s)}</div>`;
+  });
+
+  // Phase 2 status
+  const tb2=document.getElementById("treeBox");
+  const statusHtml=parseOk
+    ?`<div class="status ok">✔ Syntax Analysis PASSED</div>`
+    :`<div class="status err">✘ ${escHtml(parseErr)}</div>`;
+  tb2.insertAdjacentHTML("beforebegin",statusHtml);
+
+  // Phase 3
+  buildSemantic(toks);
+
+  // Assembly
+  buildAssembly(toks,code);
+}
+
+function buildSemantic(toks){
+  const errors=[],warnings=[];
+  let switchVar="?",hasDefault=false,caseVals=[];
+  const cases=[];
+
+  for(let j=0;j<toks.length;j++){
+    const [lex,tok]=toks[j];
+    if(lex==="switch"&&j+2<toks.length) switchVar=toks[j+2][0];
+    if(lex==="case"&&j+1<toks.length){
+      const [nl,nt]=toks[j+1];
+      if(nt!=="NUMBER"){errors.push(`Case label must be NUMBER, got '${nl}'`);}
+      else{
+        const v=parseInt(nl);
+        if(caseVals.includes(v)){errors.push(`Duplicate case value: ${v}`);}
+        else{
+          caseVals.push(v);
+          let hasBreak=false,k=j+2;
+          while(k<toks.length&&!["case","default","}"].includes(toks[k][0])){
+            if(toks[k][0]==="break")hasBreak=true;k++;
+          }
+          cases.push({val:v,hasBreak});
+          if(!hasBreak)warnings.push(`Case ${v}: missing 'break' — fall-through!`);
+        }
+      }
+    }
+    if(lex==="default"){if(hasDefault)errors.push("Multiple 'default' labels!");hasDefault=true;}
+  }
+
+  const checks=[
+    ["Case labels are NUMBER type",    !errors.some(e=>e.includes("NUMBER"))],
+    ["No duplicate case values",       !errors.some(e=>e.includes("Duplicate"))],
+    ["All cases have break statements",warnings.length===0],
+    ["Default case present",           hasDefault],
+  ];
+
+  let html=`<div style="display:flex;gap:20px;flex-wrap:wrap;margin-bottom:12px;font-size:.82rem">
+    <span>Switch variable: <b style="color:var(--accent2)">${switchVar}</b></span>
+    <span>Cases found: <b style="color:var(--green)">[${caseVals.join(", ")}]</b></span>
+    <span>Default: <b style="color:${hasDefault?"var(--green)":"var(--red)"}">${hasDefault?"YES ✔":"NO ✘"}</b></span>
+  </div>`;
+  checks.forEach(([desc,ok])=>{
+    html+=`<div class="check-row"><span>${desc}</span><span class="badge ${ok?"pass":"fail"}">${ok?"✔ PASS":"✘ FAIL"}</span></div>`;
+  });
+  errors.forEach(e=>{html+=`<div class="check-row" style="margin-top:6px"><span style="color:var(--red)">⚠ ${e}</span><span class="badge fail">ERROR</span></div>`;});
+  warnings.forEach(w=>{html+=`<div class="check-row"><span style="color:var(--yellow)">⚠ ${w}</span><span class="badge warn">WARN</span></div>`;});
+
+  const ok2=errors.length===0;
+  html+=`<div class="status ${ok2?"ok":"err"}" style="margin-top:12px">${ok2?"✔ Semantic Analysis PASSED":"✘ Semantic Analysis FAILED"}</div>`;
+  document.getElementById("semBox").innerHTML=html;
+}
+
+function buildAssembly(toks){
+  const msgs={};let count=0;
+  for(let k=0;k<toks.length;k++){
+    const [lex]=toks[k];
+    if(lex==="case"||lex==="default"){
+      const label=lex==="case"?toks[k+1][0]:"default";
+      let m=k;
+      while(m<toks.length&&toks[m][1]!=="STRING_LITERAL")m++;
+      if(m<toks.length){count++;msgs[label]={sym:`msg${count}`,text:toks[m][0].replace(/"/g,"")};}
+    }
+  }
+  const switchVar=toks.find(t=>t[1]==="IDENTIFIER")?.[0]||"day";
+  const caseVals=Object.keys(msgs).filter(k=>k!=="default");
+
+  const kw=s=>`<span class="asm-kw">${s}</span>`;
+  const reg=s=>`<span class="asm-reg">${s}</span>`;
+  const lbl=s=>`<span class="asm-label">${s}</span>`;
+  const str=s=>`<span class="asm-str">${s}</span>`;
+  const cmt=s=>`<span class="asm-comment">${s}</span>`;
+
+  let lines=[];
+  lines.push(cmt("; ==========================="));
+  lines.push(cmt(`;   x86 Assembly – switch (${switchVar})`));
+  lines.push(cmt("; ==========================="));
+  lines.push("");
+  lines.push(kw(".DATA"));
+  Object.values(msgs).forEach(({sym,text})=>{
+    lines.push(`&nbsp;&nbsp;&nbsp;&nbsp;${lbl(sym)}&nbsp;&nbsp;${kw("DB")}&nbsp;&nbsp;${str(`"${text}"`)}, 0`);
+  });
+  lines.push("");
+  lines.push(kw(".CODE"));
+  lines.push(`${lbl("main")} ${kw("PROC")}`);
+  lines.push(`&nbsp;&nbsp;&nbsp;&nbsp;${kw("MOV")}  ${reg("AX")}, [${switchVar}]`);
+  lines.push("");
+  caseVals.forEach(v=>{
+    lines.push(`&nbsp;&nbsp;&nbsp;&nbsp;${kw("CMP")}  ${reg("AX")}, ${v}`);
+    lines.push(`&nbsp;&nbsp;&nbsp;&nbsp;${kw("JE")}   ${lbl("case_"+v)}`);
+  });
+  lines.push(`&nbsp;&nbsp;&nbsp;&nbsp;${kw("JMP")}  ${lbl("default_case")}`);
+  lines.push("");
+  caseVals.forEach(v=>{
+    const {sym,text}=msgs[v];
+    lines.push(`${lbl("case_"+v+":")} `);
+    lines.push(`&nbsp;&nbsp;&nbsp;&nbsp;${kw("LEA")}  ${reg("AX")}, ${sym} ${cmt(`; "${text}"`)}`);
+    lines.push(`&nbsp;&nbsp;&nbsp;&nbsp;${kw("CALL")} printf`);
+    lines.push(`&nbsp;&nbsp;&nbsp;&nbsp;${kw("JMP")}  ${lbl("end_switch")}`);
+    lines.push("");
+  });
+  lines.push(`${lbl("default_case:")} `);
+  if(msgs["default"]){
+    const {sym,text}=msgs["default"];
+    lines.push(`&nbsp;&nbsp;&nbsp;&nbsp;${kw("LEA")}  ${reg("AX")}, ${sym} ${cmt(`; "${text}"`)}`);
+    lines.push(`&nbsp;&nbsp;&nbsp;&nbsp;${kw("CALL")} printf`);
+  }
+  lines.push("");
+  lines.push(`${lbl("end_switch:")}`);
+  lines.push(`&nbsp;&nbsp;&nbsp;&nbsp;${kw("RET")}`);
+  lines.push(`${lbl("main")} ${kw("ENDP")}`);
+  lines.push(`${kw("END")} ${lbl("main")}`);
+
+  document.getElementById("asmBox").innerHTML=lines.map(l=>`<div>${l}</div>`).join("");
+}
+
+function escHtml(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+
+window.onload=runAll;
+</script>
+</body>
+</html>

@@ -1,0 +1,82 @@
+|-- Program
+|   |-- DeclarationList
+|   |   |-- Declaration
+|   |   |   |-- match int
+|   |   |   |-- match a
+|   |   |   |-- match ;
+|   |-- StatementList
+|   |   |-- Statement
+|   |   |   |-- Assignment
+|   |   |   |   |-- match a
+|   |   |   |   |-- match =
+|   |   |   |   |-- Expression
+|   |   |   |   |   |-- Term
+|   |   |   |   |   |   |-- Factor
+|   |   |   |   |   |   |   |-- match 0
+|   |   |   |   |-- match ;
+|   |   |-- Statement
+|   |   |   |-- WhileStmt
+|   |   |   |   |-- match while
+|   |   |   |   |-- match (
+|   |   |   |   |-- Condition
+|   |   |   |   |   |-- Expression
+|   |   |   |   |   |   |-- Term
+|   |   |   |   |   |   |   |-- Factor
+|   |   |   |   |   |   |   |   |-- match a
+|   |   |   |   |   |-- match <
+|   |   |   |   |   |-- Expression
+|   |   |   |   |   |   |-- Term
+|   |   |   |   |   |   |   |-- Factor
+|   |   |   |   |   |   |   |   |-- match 10
+|   |   |   |   |-- match )
+|   |   |   |   |-- Statement
+|   |   |   |   |   |-- Block
+|   |   |   |   |   |   |-- match {
+|   |   |   |   |   |   |-- StatementList
+|   |   |   |   |   |   |   |-- Statement
+|   |   |   |   |   |   |   |   |-- Assignment
+|   |   |   |   |   |   |   |   |   |-- match a
+|   |   |   |   |   |   |   |   |   |-- match =
+|   |   |   |   |   |   |   |   |   |-- Expression
+|   |   |   |   |   |   |   |   |   |   |-- Term
+|   |   |   |   |   |   |   |   |   |   |   |-- Factor
+|   |   |   |   |   |   |   |   |   |   |   |   |-- match a
+|   |   |   |   |   |   |   |   |   |   |-- match +
+|   |   |   |   |   |   |   |   |   |   |-- Term
+|   |   |   |   |   |   |   |   |   |   |   |-- Factor
+|   |   |   |   |   |   |   |   |   |   |   |   |-- match 1
+|   |   |   |   |   |   |   |   |   |-- match ;
+|   |   |   |   |   |   |-- match }
+|   |   |-- Statement
+|   |   |   |-- IfStmt
+|   |   |   |   |-- match if
+|   |   |   |   |-- match (
+|   |   |   |   |-- Condition
+|   |   |   |   |   |-- Expression
+|   |   |   |   |   |   |-- Term
+|   |   |   |   |   |   |   |-- Factor
+|   |   |   |   |   |   |   |   |-- match a
+|   |   |   |   |   |-- match >
+|   |   |   |   |   |-- Expression
+|   |   |   |   |   |   |-- Term
+|   |   |   |   |   |   |   |-- Factor
+|   |   |   |   |   |   |   |   |-- match 5
+|   |   |   |   |-- match )
+|   |   |   |   |-- Statement
+|   |   |   |   |   |-- Block
+|   |   |   |   |   |   |-- match {
+|   |   |   |   |   |   |-- StatementList
+|   |   |   |   |   |   |   |-- Statement
+|   |   |   |   |   |   |   |   |-- Assignment
+|   |   |   |   |   |   |   |   |   |-- match a
+|   |   |   |   |   |   |   |   |   |-- match =
+|   |   |   |   |   |   |   |   |   |-- Expression
+|   |   |   |   |   |   |   |   |   |   |-- Term
+|   |   |   |   |   |   |   |   |   |   |   |-- Factor
+|   |   |   |   |   |   |   |   |   |   |   |   |-- match a
+|   |   |   |   |   |   |   |   |   |   |-- match +
+|   |   |   |   |   |   |   |   |   |   |-- Term
+|   |   |   |   |   |   |   |   |   |   |   |-- Factor
+|   |   |   |   |   |   |   |   |   |   |   |   |-- match 2
+|   |   |   |   |   |   |   |   |   |-- match ;
+|   |   |   |   |   |   |-- match }
